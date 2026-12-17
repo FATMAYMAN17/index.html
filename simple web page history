@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple Web Browser History</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: #eef2f7; margin: 0; padding: 20px; color: #222; }
+  h1 { text-align: center; margin-bottom: 4px; }
+  .sub { text-align: center; color: #555; margin-bottom: 20px; }
+  .browser { max-width: 900px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); overflow: hidden; }
+  .bar { background: #dde3ec; padding: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .bar input { flex: 1; min-width: 160px; padding: 9px; border: 1px solid #aab; border-radius: 6px; font-size: 15px; }
+  button { padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; color: white; }
+  .visit { background: #2e7d32; } .back { background: #1565c0; }
+  .close { background: #c62828; } .restore { background: #ef6c00; }
+  button:hover { opacity: .85; }
+  .page { padding: 30px; text-align: center; font-size: 22px; min-height: 90px; border-bottom: 1px solid #ddd; }
+  .page small { display: block; color: #777; font-size: 13px; margin-bottom: 6px; }
+  .structures { display: flex; gap: 20px; padding: 20px; flex-wrap: wrap; }
+  .box { flex: 1; min-width: 250px; background: #f7f9fc; border: 2px solid #c5cedd; border-radius: 10px; padding: 12px; }
+  .box h3 { margin: 0 0 4px 0; } .box p { margin: 0 0 10px 0; font-size: 13px; color: #666; }
+  .stack { display: flex; flex-direction: column-reverse; gap: 6px; min-height: 60px; }
+  .queue { display: flex; flex-direction: row; gap: 6px; flex-wrap: wrap; min-height: 60px; }
+  .item { background: #1565c0; color: white; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+  .queue .item { background: #ef6c00; }
+  .empty { color: #999; font-style: italic; }
+  .label { font-size: 12px; color: #444; margin-top: 6px; }
+  #message { text-align: center; padding: 12px; background: #fff8e1; color: #5d4037; min-height: 44px; }
+</style>
+</head>
+<body>
+
+<h1>Simple Web Browser History</h1>
+<div class="sub">Stack for Back history, Queue for recently closed tabs (max 5)</div>
+
+<div class="browser">
+  <div class="bar">
+    <input id="pageInput" type="text" placeholder="Type a page name, for example google.com">
+    <button class="visit" onclick="visitPage()">Visit Page</button>
+    <button class="back" onclick="goBack()">Go Back</button>
+    <button class="close" onclick="closeTab()">Close Tab</button>
+    <button class="restore" onclick="restoreLastClosed()">Restore Last Closed</button>
+  </div>
+
+  <div class="page"><small>Current page</small><span id="current">No page open</span></div>
+  <div id="message">Type a page name and press Visit Page.</div>
+
+  <div class="structures">
+    <div class="box">
+      <h3>Back Stack</h3>
+      <p>Last in, first out. The top is shown at the top.</p>
+      <div id="stack" class="stack"></div>
+      <div class="label">Top of the stack is the last item</div>
+    </div>
+    <div class="box">
+      <h3>Recently Closed Queue</h3>
+      <p>First in, first out. The oldest is on the left.</p>
+      <div id="queue" class="queue"></div>
+      <div class="label">Oldest on the left, newest on the right</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // The stack holds the pages we can go back to
+  let backStack = [];
+  // The queue holds the recently closed tabs, max 5
+  let closedQueue = [];
+  const MAX_CLOSED = 5;
+  // The page we are on right now
+  let currentPage = null;
+
+  // Visit Page: push the current page onto the stack, the new page becomes current
+  function visitPage(name) {
+    if (typeof name !== "string") {
+      name = document.getElementById("pageInput").value.trim();
+    }
+    if (name === "") { say("Please type a page name first."); return; }
+    if (currentPage !== null) { backStack.push(currentPage); }
+    currentPage = name;
+    document.getElementById("pageInput").value = "";
+    say("Visiting " + name + ". The previous page was pushed onto the stack.");
+    draw();
+  }
+
+  // Go Back: pop a page from the stack and make it the current page
+  function goBack() {
+    if (backStack.length === 0) { say("No pages to go back to. The stack is empty."); return; }
+    currentPage = backStack.pop();
+    say("Back to " + currentPage + ". It was popped from the stack.");
+    draw();
+  }
+
+  // Close Tab: enqueue the current page into the closed queue
+  function closeTab() {
+    if (currentPage === null) { say("No tab is open."); return; }
+    let extra = "";
+    if (closedQueue.length === MAX_CLOSED) {
+      let removed = closedQueue.shift();            // dequeue the oldest
+      extra = " The queue was full, so the oldest (" + removed + ") was removed.";
+    }
+    closedQueue.push(currentPage);                  // enqueue
+    let closed = currentPage;
+    currentPage = backStack.length > 0 ? backStack.pop() : null;
+    say("Closed " + closed + ". It was added to the queue." + extra);
+    draw();
+  }
+
+  // Restore Last Closed: dequeue from the queue and open that page again
+  function restoreLastClosed() {
+    if (closedQueue.length === 0) { say("No recently closed tabs."); return; }
+    let page = closedQueue.shift();                 // dequeue
+    if (currentPage !== null) { backStack.push(currentPage); }
+    currentPage = page;
+    say("Restored " + page + ". It was dequeued from the queue.");
+    draw();
+  }
+
+  // Show a message under the page
+  function say(text) { document.getElementById("message").textContent = text; }
+
+  // Redraw the page, the stack, and the queue
+  function draw() {
+    document.getElementById("current").textContent = currentPage === null ? "No page open" : currentPage;
+
+    let stackDiv = document.getElementById("stack");
+    stackDiv.innerHTML = "";
+    if (backStack.length === 0) { stackDiv.innerHTML = '<span class="empty">empty</span>'; }
+    for (let i = 0; i < backStack.length; i++) {
+      let d = document.createElement("div");
+      d.className = "item";
+      d.textContent = backStack[i];
+      stackDiv.appendChild(d);
+    }
+
+    let queueDiv = document.getElementById("queue");
+    queueDiv.innerHTML = "";
+    if (closedQueue.length === 0) { queueDiv.innerHTML = '<span class="empty">empty</span>'; }
+    for (let i = 0; i < closedQueue.length; i++) {
+      let d = document.createElement("div");
+      d.className = "item";
+      d.textContent = closedQueue[i];
+      queueDiv.appendChild(d);
+    }
+  }
+
+  // Pressing Enter in the box also visits the page
+  document.getElementById("pageInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { visitPage(); }
+  });
+
+  draw();
+</script>
+</body>
+</html>
